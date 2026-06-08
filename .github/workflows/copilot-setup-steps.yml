@@ -1,1 +1,67 @@
-napraw wszystkie błedy możliwe oraz przeanalizuj jakie są błedy aktualnie popraw je lub nie kończ pracy do póki nie skończysz wszystkiego naprawiać oraz modyfikować tak aby dziłało w pełni możliwość bez zadnego problemu oraz wszystkie funkcje maja być aktywne lub dostosowane tak aby można było je aktywować w każdym środowisku 
+name: CI — Node.js (copilot-setup-steps)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    name: Install, build and test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18.x]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Run linter
+        run: npm run lint --if-present
+
+      - name: Build
+        run: npm run build --if-present
+
+      - name: Run tests
+        run: npm test --if-present
+
+      - name: Upload test artifacts (if present)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: |
+            ./test-results || true
+
+  coverage:
+    name: Coverage (optional)
+    runs-on: ubuntu-latest
+    needs: build
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18.x
+      - name: Install deps
+        run: npm ci
+      - name: Collect coverage (if script exists)
+        run: npm run coverage --if-present
+      - name: Upload coverage as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage || ./coverage || ''
